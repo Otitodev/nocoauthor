@@ -1,12 +1,15 @@
 # AGENTS.md
 
 A git `commit-msg` hook that strips AI co-author trailers, plus a safe
-installer. Four files, no build, no dependencies.
+installer, plus an optional Claude Code hook for pull request text. No build,
+no dependencies.
 
 ```
-hooks/commit-msg   the hook itself (POSIX sh)
-install.sh         global (core.hooksPath) or --repo
-uninstall.sh       reverses exactly what install did
+hooks/commit-msg           the commit hook itself (POSIX sh)
+install.sh                 global (core.hooksPath) or --repo
+uninstall.sh               reverses exactly what install did
+hooks/claude-pr-guard.mjs  Claude Code PreToolUse hook: blocks `gh pr ...` text with an AI attribution line
+bin/claude.js              install-claude / uninstall-claude (edits settings.json, Node because it is JSON)
 ```
 
 ## Rules
@@ -61,5 +64,19 @@ be unchanged after), `--force` backup, reinstall idempotency, uninstall unpin.
 
 ## Scope
 
-Commit messages only. PR descriptions never reach `commit-msg`; suppressing
-those is the originating tool's setting, not this hook's job.
+Two layers, kept separate on purpose:
+
+- **Commit messages** go through git's `commit-msg` hook. Works for any tool.
+- **Pull request text** never reaches `commit-msg`; `gh pr create` sends it to
+  GitHub directly. That is covered only for **Claude Code**, by
+  `hooks/claude-pr-guard.mjs`, which blocks the `gh pr ...` command and tells the
+  agent to resend without the line. Other agents are not covered.
+
+The PR guard follows the same rules as the commit hook: it must always allow on
+anything it does not understand (exit 0; exit 2 only for a confirmed match),
+and `install-claude` is resolve -> refuse -> mutate, only ever adds or removes
+its own entry, and never touches a settings.json it cannot parse.
+
+Test the PR guard with `sh test/pr-guard.sh`. It uses a throwaway
+`CLAUDE_CONFIG_DIR`; never run the installer against the real `~/.claude` in a
+test. On Git Bash, convert `mktemp` paths with `pwd -W` before handing them to node.

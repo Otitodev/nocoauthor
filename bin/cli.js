@@ -20,10 +20,16 @@ const USAGE = `
   Usage
     npx git-nocoauthor install [--repo] [--force]
     npx git-nocoauthor uninstall [--repo]
+    npx git-nocoauthor install-claude [--project]
+    npx git-nocoauthor uninstall-claude [--project]
 
   Options
     --repo    act on the current repository only, instead of globally
     --force   replace an existing commit-msg hook (backs it up first)
+
+  install-claude adds a Claude Code hook that blocks \`gh pr create|edit|comment|review\`
+  when the text has an AI attribution line (git hooks never see PR text).
+    --project   register in ./.claude/settings.json instead of ~/.claude/settings.json
 
   Configuration, once installed
     git config --global nocoauthor.pattern 'claude|anthropic|copilot|cursor'
@@ -61,6 +67,13 @@ const command = args[0];
 if (!command || command === '-h' || command === '--help' || command === 'help') {
   process.stdout.write(USAGE);
   process.exit(command ? 0 : 1);
+}
+
+// Claude Code PR guard: pure Node (it edits JSON), so it never needs a POSIX shell.
+if (command === 'install-claude' || command === 'uninstall-claude') {
+  const claude = require('./claude');
+  const opts = { project: args.includes('--project') };
+  process.exit(command === 'install-claude' ? claude.install(opts) : claude.uninstall(opts));
 }
 
 if (!Object.prototype.hasOwnProperty.call(SCRIPTS, command)) {

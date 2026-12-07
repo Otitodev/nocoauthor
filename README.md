@@ -102,19 +102,35 @@ Bypass it for a single commit:
 NOCOAUTHOR=0 git commit -m "..."
 ```
 
-## What it does not cover
+## Pull request descriptions (Claude Code only)
 
-Only commit messages pass through this hook. Pull request descriptions don't —
-`gh pr create` never calls git's `commit-msg`. If your agent adds a
-"Generated with …" line to PR bodies, turn that off in the tool itself. For
-Claude Code that's one line in `~/.claude/settings.json`:
+Pull request text never passes through git's `commit-msg` hook — `gh pr create`
+sends it straight to GitHub. So this hook can't see a "Generated with …" line
+added to a PR body.
 
-```json
-{ "includeCoAuthoredBy": false }
+For Claude Code there is a second, optional piece that guards the `gh pr`
+command itself:
+
+```sh
+npx git-nocoauthor install-claude             # all projects (~/.claude/settings.json)
+npx git-nocoauthor install-claude --project   # this project only (./.claude/settings.json)
 ```
 
-The two are complementary: the setting stops the trailer being written at all,
-and this hook catches anything that slips through from other tools.
+It registers a `PreToolUse` hook that blocks `gh pr create|edit|comment|review`
+(and `gh api` calls to pull-request endpoints) when the title, body, comment or
+`--body-file` contains an AI attribution line, and tells the agent to resend
+without it. It blocks rather than rewrites, so a line can't slip through a
+rewrite that missed a case. Anything it doesn't understand is allowed.
+
+- Only adds its own entry; your other settings and hooks are left as they are,
+  and the original `settings.json` is saved once as `settings.json.nocoauthor.bak`.
+- Refuses to touch a `settings.json` it can't parse.
+- Restart Claude Code (or open `/hooks`) afterwards so it reloads.
+- Turn it off without uninstalling: `git config --global nocoauthor.enabled false`.
+- Remove it with `npx git-nocoauthor uninstall-claude [--project]`.
+
+Other agents' PR text isn't covered. For those, turn the attribution off in the
+tool itself if it has a setting for it.
 
 ## Uninstall
 
